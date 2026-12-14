@@ -57,6 +57,7 @@ client/
 - `POST /api/requests`, `GET /api/requests/my`, `GET /api/requests` (адмін), `PUT /api/requests/:id/approve`, `PUT /api/requests/:id/reject`
 - При схваленні заявки автоматично створюється договір, рахунки на кожен місяць, приміщення стає «Зайняте»
 - `GET /api/contracts/my`, `GET /api/invoices/my`, `PUT /api/invoices/:id/pay`
+- `GET /api/users`, `PUT /api/users/:id/block`, `GET /api/stats` — тільки адмін
 - Сторінки: головна, каталог з фільтрами, вхід, реєстрація, форма заявки (`components/RequestForm.jsx`)
 
 ## Як робити свою сторінку
