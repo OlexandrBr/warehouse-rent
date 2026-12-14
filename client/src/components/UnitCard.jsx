@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, Badge, Button } from './ui.jsx';
 import RequestForm from './RequestForm.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { unitTypes } from '../api.js';
 
 export default function UnitCard({ unit }) {
+  const { user } = useAuth();
   const [showForm, setShowForm] = useState(false);
 
   return (
@@ -35,7 +37,7 @@ export default function UnitCard({ unit }) {
           </Link>
         </div>
 
-        {unit.status === 'free' && (
+        {unit.status === 'free' && user?.role !== 'admin' && (
           <Button className="w-full" onClick={() => setShowForm(true)}>Орендувати</Button>
         )}
       </div>
