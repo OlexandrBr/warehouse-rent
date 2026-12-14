@@ -6,6 +6,7 @@ import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import NotFound from './pages/NotFound.jsx';
 import AdminRequests from './pages/AdminRequests.jsx';
+import AdminUnits from './pages/AdminUnits.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 
 // Пускає на сторінку тільки авторизованих (і за потреби тільки адміна)
@@ -28,12 +29,12 @@ export default function App() {
 
         <Route path="/admin" element={<Navigate to="/admin/requests" />} />
         <Route path="/admin/requests" element={<Private admin><AdminRequests /></Private>} />
+        <Route path="/admin/units" element={<Private admin><AdminUnits /></Private>} />
 
         {/* Сюди додаємо нові сторінки:
             /units/:id        — US-18 (Ілля)
             /cabinet          — US-11 (Даня), обгорнути в <Private>
             /profile          — US-12 (Ілля), обгорнути в <Private>
-            /admin/units      — US-07, обгорнути в <Private admin>
             /admin/users      — US-13
             /admin/stats      — US-14 */}
 
