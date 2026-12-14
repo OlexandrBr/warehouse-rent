@@ -1,0 +1,38 @@
+import { Routes, Route, Navigate } from 'react-router-dom';
+import Layout from './components/Layout.jsx';
+import Home from './pages/Home.jsx';
+import Catalog from './pages/Catalog.jsx';
+import Login from './pages/Login.jsx';
+import Register from './pages/Register.jsx';
+import NotFound from './pages/NotFound.jsx';
+import { useAuth } from './context/AuthContext.jsx';
+
+// Пускає на сторінку тільки авторизованих (і за потреби тільки адміна)
+function Private({ children, admin }) {
+  const { user, loading } = useAuth();
+  if (loading) return <p className="p-8">Завантаження...</p>;
+  if (!user) return <Navigate to="/login" />;
+  if (admin && user.role !== 'admin') return <Navigate to="/" />;
+  return children;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<Home />} />
+        <Route path="/catalog" element={<Catalog />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+
+        {/* Сюди додаємо нові сторінки:
+            /units/:id        — US-18 (Ілля)
+            /cabinet          — US-11 (Даня), обгорнути в <Private>
+            /profile          — US-12 (Ілля), обгорнути в <Private>
+            /admin/...        — US-07, 10, 13, 14, обгорнути в <Private admin> */}
+
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  );
+}

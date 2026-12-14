@@ -1,0 +1,71 @@
+# Система оренди складських приміщень
+
+Командний проєкт IT Step «Командний проєкт з веброзробки».
+
+**Команда:** Олександр Брузгін (тімлід, бекенд), Микола (каталог, Scrum Master), Даниїл (кабінет орендаря, тестування), Ілля (сторінки, документація).
+
+**Стек:** React + Vite + Tailwind CSS, Node.js + Express, SQLite (better-sqlite3), JWT, bcrypt, Multer.
+
+## Запуск
+
+Потрібен Node.js 18+.
+
+```bash
+# 1. Сервер
+cd server
+npm install
+cp .env.example .env     # на Windows: copy .env.example .env
+npm run seed             # створює базу з тестовими даними
+npm run dev              # http://localhost:5000
+
+# 2. Клієнт (у другому терміналі)
+cd client
+npm install
+npm run dev              # http://localhost:5173
+```
+
+Тестові акаунти:
+
+| Роль | Email | Пароль |
+|---|---|---|
+| Адмін | admin@sklad.ua | admin123 |
+| Орендар | user@sklad.ua | user123 |
+
+## Структура
+
+```
+server/
+  src/index.js            точка входу, підключення роутів
+  src/db.js               SQLite, створення таблиць
+  src/seed.js             тестові дані
+  src/middleware/auth.js  перевірка JWT і ролі admin
+  src/routes/auth.js      реєстрація, вхід, профіль
+  src/routes/units.js     приміщення (CRUD + фільтри)
+client/
+  src/api.js              функція api() для запитів
+  src/context/AuthContext.jsx  поточний користувач, login/logout
+  src/components/ui.jsx   Button, Input, Select, Card, Badge...
+  src/components/Layout.jsx    шапка і футер
+  src/pages/Catalog.jsx   ЗРАЗКОВА сторінка
+```
+
+## Що вже працює
+
+- `POST /api/auth/register`, `POST /api/auth/login`, `GET/PUT /api/auth/me`
+- `GET /api/units` (фільтри `type`, `status`, `minArea`, `maxArea`, `maxPrice`), `GET /api/units/:id`
+- `POST/PUT/DELETE /api/units/:id` — тільки адмін, фото через `multipart/form-data` (поле `photo`)
+- Сторінки: головна, каталог з фільтрами, вхід, реєстрація
+
+## Як робити свою сторінку
+
+1. Створи файл у `client/src/pages/`, наприклад `UnitDetails.jsx`.
+2. Подивись `Catalog.jsx` — роби так само: `useState`, `useEffect`, `api(...)`.
+3. Використовуй тільки компоненти з `components/ui.jsx` (кнопки, поля, картки), свої кольори не вигадуй.
+4. Додай маршрут в `App.jsx` (там є коментар, куди саме).
+
+## Правила Git
+
+- У `main` напряму не пушимо.
+- Гілка на кожну задачу: `feature/us-18-unit-page`.
+- Коміти: `US-18: сторінка приміщення`.
+- Готово → Pull Request → тімлід перевіряє і мержить → картку в Trello переносимо в In Review / Done.
