@@ -54,7 +54,10 @@ client/
 - `POST /api/auth/register`, `POST /api/auth/login`, `GET/PUT /api/auth/me`
 - `GET /api/units` (фільтри `type`, `status`, `minArea`, `maxArea`, `maxPrice`), `GET /api/units/:id`
 - `POST/PUT/DELETE /api/units/:id` — тільки адмін, фото через `multipart/form-data` (поле `photo`)
-- Сторінки: головна, каталог з фільтрами, вхід, реєстрація
+- `POST /api/requests`, `GET /api/requests/my`, `GET /api/requests` (адмін), `PUT /api/requests/:id/approve`, `PUT /api/requests/:id/reject`
+- При схваленні заявки автоматично створюється договір, рахунки на кожен місяць, приміщення стає «Зайняте»
+- `GET /api/contracts/my`, `GET /api/invoices/my`, `PUT /api/invoices/:id/pay`
+- Сторінки: головна, каталог з фільтрами, вхід, реєстрація, форма заявки (`components/RequestForm.jsx`)
 
 ## Як робити свою сторінку
 

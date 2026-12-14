@@ -3,6 +3,9 @@ import express from 'express';
 import cors from 'cors';
 import authRoutes from './routes/auth.js';
 import unitRoutes from './routes/units.js';
+import requestRoutes from './routes/requests.js';
+import contractRoutes from './routes/contracts.js';
+import invoiceRoutes from './routes/invoices.js';
 
 if (!process.env.JWT_SECRET) {
   process.env.JWT_SECRET = 'dev_secret';
@@ -20,8 +23,11 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/units', unitRoutes);
+app.use('/api/requests', requestRoutes);
+app.use('/api/contracts', contractRoutes);
+app.use('/api/invoices', invoiceRoutes);
 
-// TODO: /api/requests, /api/contracts, /api/invoices, /api/users, /api/stats
+// TODO: /api/users, /api/stats
 
 app.use((req, res) => res.status(404).json({ error: 'Не знайдено' }));
 
