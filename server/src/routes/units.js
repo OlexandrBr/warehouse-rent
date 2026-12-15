@@ -39,14 +39,14 @@ router.get('/:id', (req, res) => {
 
 // POST /api/units (admin)
 router.post('/', auth, adminOnly, upload.single('photo'), (req, res) => {
-  const { title, type, area_m2, price_month, description } = req.body;
+  const { title, type, area_m2, price_month, description, model_key } = req.body;
   if (!title || !type || !area_m2 || !price_month) {
     return res.status(400).json({ error: 'Заповніть назву, тип, площу і ціну' });
   }
   const photo = req.file ? '/uploads/' + req.file.filename : null;
   const result = db
-    .prepare('INSERT INTO units (title, type, area_m2, price_month, description, photo) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(title, type, Number(area_m2), Number(price_month), description || '', photo);
+    .prepare('INSERT INTO units (title, type, area_m2, price_month, description, photo, model_key) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(title, type, Number(area_m2), Number(price_month), description || '', photo, model_key || null);
   res.status(201).json(db.prepare('SELECT * FROM units WHERE id = ?').get(result.lastInsertRowid));
 });
 
@@ -57,7 +57,7 @@ router.put('/:id', auth, adminOnly, upload.single('photo'), (req, res) => {
 
   const b = req.body;
   const photo = req.file ? '/uploads/' + req.file.filename : unit.photo;
-  db.prepare(`UPDATE units SET title = ?, type = ?, area_m2 = ?, price_month = ?, description = ?, photo = ?, status = ? WHERE id = ?`)
+  db.prepare(`UPDATE units SET title = ?, type = ?, area_m2 = ?, price_month = ?, description = ?, photo = ?, status = ?, model_key = ? WHERE id = ?`)
     .run(
       b.title ?? unit.title,
       b.type ?? unit.type,
@@ -66,6 +66,7 @@ router.put('/:id', auth, adminOnly, upload.single('photo'), (req, res) => {
       b.description ?? unit.description,
       photo,
       b.status ?? unit.status,
+      b.model_key ?? unit.model_key,
       unit.id
     );
   res.json(db.prepare('SELECT * FROM units WHERE id = ?').get(unit.id));

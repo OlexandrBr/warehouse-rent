@@ -62,4 +62,11 @@ CREATE TABLE IF NOT EXISTS invoices (
 );
 `);
 
+// Прив'язка приміщення до 3D-моделі бази (box_01..box_10, section_A1.., warehouse, office).
+// Для старої бази додаємо колонку, якщо її ще немає.
+const unitCols = db.prepare('PRAGMA table_info(units)').all().map(c => c.name);
+if (!unitCols.includes('model_key')) {
+  db.exec('ALTER TABLE units ADD COLUMN model_key TEXT');
+}
+
 export default db;

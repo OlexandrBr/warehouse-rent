@@ -8,16 +8,24 @@ const addUser = db.prepare('INSERT INTO users (name, email, phone, password_hash
 addUser.run('Адміністратор', 'admin@sklad.ua', '+380000000000', bcrypt.hashSync('admin123', 10), 'admin');
 addUser.run('Тестовий Орендар', 'user@sklad.ua', '+380111111111', bcrypt.hashSync('user123', 10), 'tenant');
 
-const addUnit = db.prepare('INSERT INTO units (title, type, area_m2, price_month, description, status) VALUES (?, ?, ?, ?, ?, ?)');
+const addUnit = db.prepare('INSERT INTO units (title, type, area_m2, price_month, description, status, model_key) VALUES (?, ?, ?, ?, ?, ?, ?)');
+
+// Бокси 01-10 стоять в ряд на 3D-базі (model_key = box_01..box_10)
+const busyBoxes = [1, 2, 3, 4, 6, 7, 9];
+for (let i = 1; i <= 10; i++) {
+  const num = String(i).padStart(2, '0');
+  addUnit.run(
+    'Бокс ' + num, 'box', 90, 8500,
+    'Бокс 90 м², рулонні ворота 5×4.8 м, висота 6 м, світло і розетка, доступ 24/7',
+    busyBoxes.includes(i) ? 'busy' : 'free',
+    'box_' + num
+  );
+}
+
+// Склад і офіс здаються цілком (секції і кабінети — це вже всередині)
 const units = [
-  ['Бокс А-1', 'box', 4, 900, 'Невеликий бокс для речей, доступ 24/7', 'free'],
-  ['Бокс А-2', 'box', 8, 1500, 'Бокс для меблів і техніки', 'free'],
-  ['Бокс Б-5', 'box', 12, 2100, 'Великий бокс з широкими дверима', 'busy'],
-  ['Склад №1', 'warehouse', 120, 18000, 'Склад з рампою для вантажівок', 'free'],
-  ['Склад №2', 'warehouse', 300, 40000, 'Опалюваний склад, висота стелі 6 м', 'free'],
-  ['Склад №3', 'warehouse', 80, 12500, 'Склад біля в\'їзду, є охорона', 'busy'],
-  ['Офіс 101', 'office', 20, 6000, 'Офіс на першому поверсі поруч зі складами', 'free'],
-  ['Офіс 205', 'office', 35, 9500, 'Світлий офіс з вікнами на дві сторони', 'free']
+  ['Склад №1', 'warehouse', 970, 145000, 'Склад 44×22 м: три доки для фур, висота 9 м, секції-клітки і офіс на 2 поверхи всередині', 'free', 'warehouse'],
+  ['Офіс', 'office', 640, 96000, 'Двоповерховий офіс 20×16 м: рецепція, open space на 16 місць, переговорна, лаунж, кабінет', 'free', 'office']
 ];
 units.forEach(u => addUnit.run(...u));
 

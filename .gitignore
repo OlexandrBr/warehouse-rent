@@ -5,3 +5,7 @@ server/database.sqlite
 server/uploads/*
 !server/uploads/.gitkeep
 .DS_Store
+
+# 3D: сирий експорт і бекапи Blender
+3d/base_raw.glb
+3d/*.blend1
