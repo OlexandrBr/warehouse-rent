@@ -6,13 +6,17 @@
 //   boxes_main / boxes_roof_01..10 (дах над кожним боксом окремо)
 //   site_main (територія), unit_box_01..10 (підлоги боксів)
 // Режими: огляд бази -> будівля (дах зникає) -> «Зайти всередину» (як у Google Maps).
+// При першому відкритті — в'їзд через КПП (шлагбаум site_barrier_in піднімається).
+// Вночі світять ліхтарі і вікна, світло обробляє Bloom.
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useGLTF, CameraControls, Html, Sky, Environment, Lightformer, useProgress } from '@react-three/drei';
+import { useGLTF, CameraControls, Html, Sky, Stars, Environment, Lightformer, useProgress } from '@react-three/drei';
+import { EffectComposer, Bloom, ToneMapping } from '@react-three/postprocessing';
 import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
 import { Card, Badge, Button } from './ui.jsx';
 import RequestForm from './RequestForm.jsx';
 
@@ -55,6 +59,60 @@ const WALK_LINKS = {
   office: [['office_1', '1 поверх'], ['office_2', '2 поверх']],
   warehouse: [['warehouse', 'Склад'], ['wh_office_1', 'Офіс 1 пов.'], ['wh_office_2', 'Офіс 2 пов.']]
 };
+
+// В'їзд через КПП: де стоїть камера на дорозі і куди дивиться
+const INTRO_START = [3.5, 1.8, 36];
+const INTRO_LOOK = [3.5, 1.6, -20];
+const INTRO_TIME = 5.5;
+
+// Вісь, навколо якої піднімається шлагбаум (координати three.js)
+const BARRIER_PIVOT = {
+  site_barrier_in: new THREE.Vector3(1.55, 0.95, 20.78),
+  site_barrier_out: new THREE.Vector3(-1.55, 0.95, 20.78)
+};
+
+// Ліхтарні стовпи в Blender: x, y і куди дивиться плече ліхтаря
+const POLES = [
+  [-12.6, 2, 0], [-12.6, 14, 0], [22.3, 0, Math.PI], [-14, 21, Math.PI / 2],
+  [52.4, -14, Math.PI], [52.4, 6, Math.PI], [52.4, 26, Math.PI], [52.4, 46, Math.PI], [52.4, 66, Math.PI],
+  [-60, 88.9, -Math.PI / 2], [-30, 88.9, -Math.PI / 2], [0, 88.9, -Math.PI / 2], [30, 88.9, -Math.PI / 2],
+  [-80.7, 0, 0], [-80.7, 30, 0], [-80.7, 60, 0], [-28.5, 40, 0], [-28.5, 62, 0],
+  [41, 13.35, Math.PI / 2], [10, -23.5, Math.PI / 2], [-9.8, -23.5, Math.PI / 2]
+];
+
+// Інші місця, де вночі світло на землі (уже в координатах three.js: x, z, радіус)
+const NIGHT_SPOTS = [
+  [8.67, -42.5, 7], [16, -42.5, 7], [23.33, -42.5, 7], // доки складу
+  [33.6, 8, 8], // вхід в офіс
+  [0, 21, 11] // КПП
+];
+
+// Матеріали ліхтарів, які вдень вимкнені
+const STREET_LAMPS = ['lamp', 'led_head', 'bx_walllamp'];
+
+// Пляма світла на землі: м'яке коло, яке додає яскравості
+function makeGlowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,214,150,1)');
+  g.addColorStop(0.45, 'rgba(255,190,110,0.45)');
+  g.addColorStop(1, 'rgba(255,170,80,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function introSeen() {
+  try {
+    return sessionStorage.getItem('intro') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return true;
+  }
+}
 
 const FREE_COLOR = new THREE.Color('#22c55e');
 const BUSY_COLOR = new THREE.Color('#ef4444');
@@ -126,9 +184,11 @@ function useBase() {
       const mats = [];
       node.traverse(obj => {
         if (obj.isMesh) {
+          const glassy = obj.material.transparent;
           obj.material = obj.material.clone();
           obj.material.transparent = true;
-          mats.push(obj.material);
+          // Скло лишається напівпрозорим: запам'ятовуємо його власну прозорість
+          mats.push({ mat: obj.material, base: obj.material.opacity, glassy });
         }
       });
       fades[name] = { node, mats, opacity: 1 };
@@ -152,7 +212,30 @@ function useBase() {
       }
     });
 
-    return { scene, fades, plates, buildings, walls };
+    // Ліхтарі і вікна — для нічного режиму
+    const lamps = [];
+    const glass = [];
+    let grass = null;
+    const seen = new Set();
+    scene.traverse(obj => {
+      if (!obj.isMesh || seen.has(obj.material)) return;
+      const m = obj.material;
+      seen.add(m);
+      if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.01) {
+        lamps.push({ mat: m, base: m.emissiveIntensity, street: STREET_LAMPS.includes(m.name) });
+      }
+      if (m.name === 'glass') glass.push(m);
+      if (m.name === 'site_grass') grass = m;
+    });
+
+    // Шлагбауми: запам'ятовуємо, як вони стоять, щоб крутити навколо осі
+    const barriers = {};
+    for (const name of Object.keys(BARRIER_PIVOT)) {
+      const node = scene.getObjectByName(name);
+      if (node) barriers[name] = { node, pos: node.position.clone(), quat: node.quaternion.clone() };
+    }
+
+    return { scene, fades, plates, buildings, walls, lamps, glass, grass, barriers };
   }, [scene]);
 }
 
@@ -187,7 +270,7 @@ function WalkController({ walk, walls, padRef }) {
       raycaster.far = dist + 1.0;
       const hits = [];
       walls.forEach(m => THREE.Mesh.prototype.raycast.call(m, raycaster, hits));
-      hits.forEach(hit => { allowed = Math.min(allowed, hit.distance - 0.9); });
+      hits.forEach(hit => { allowed = Math.min(allowed, hit.distance - 0.6); });
     }
     allowed = Math.max(0, allowed);
 
@@ -316,7 +399,211 @@ function WalkController({ walk, walls, padRef }) {
   );
 }
 
-function Scene({ base, units, focus, setFocus, selected, setSelected, floor, walk, padRef }) {
+// Піднімаємо або опускаємо шлагбаум (кут у радіанах)
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
+function setBarrier(barriers, name, angle) {
+  const part = barriers[name];
+  if (!part) return;
+  const pivot = BARRIER_PIVOT[name];
+  // Вхідний шлагбаум дивиться вправо (+x), вихідний — вліво, тому крутимо в різні боки
+  const q = new THREE.Quaternion().setFromAxisAngle(Z_AXIS, name.endsWith('_in') ? angle : -angle);
+  part.node.position.copy(part.pos).sub(pivot).applyQuaternion(q).add(pivot);
+  part.node.quaternion.copy(q).multiply(part.quat);
+}
+
+const ease = x => x * x * (3 - 2 * x);
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+// Яка частина відрізка часу [a, b] минула (від 0 до 1)
+const span = (t, a, b) => THREE.MathUtils.clamp((t - a) / (b - a), 0, 1);
+
+// В'їзд на базу: під'їжджаємо до КПП, шлагбаум піднімається,
+// проїжджаємо і камера злітає вгору до загального вигляду бази
+function IntroCamera({ barriers, onDone }) {
+  const { camera } = useThree();
+  const time = useRef(0);
+  const done = useRef(false);
+  const pos = useMemo(() => new THREE.Vector3(), []);
+  const look = useMemo(() => new THREE.Vector3(), []);
+
+  useEffect(() => {
+    camera.fov = 45;
+    camera.near = 0.3;
+    camera.updateProjectionMatrix();
+    return () => setBarrier(barriers, 'site_barrier_in', 0);
+  }, [camera, barriers]);
+
+  useFrame((_, delta) => {
+    // Перші кадри бувають довгими (компіляція шейдерів) — не пропускаємо анімацію
+    const t = (time.current += Math.min(delta, 1 / 30));
+
+    // Шлагбаум: вгору, а коли проїхали — вниз
+    const up = easeOut(span(t, 0.3, 1.5)) - ease(span(t, 3.4, 4.6));
+    setBarrier(barriers, 'site_barrier_in', up * 1.45);
+
+    const drive = ease(span(t, 0.2, 2.7));
+    const fly = span(t, 2.6, INTRO_TIME);
+    // Їдемо по смузі в'їзду до самих воріт і трохи за них
+    pos.set(INTRO_START[0], INTRO_START[1] + drive * 0.4, INTRO_START[2] - drive * 26);
+    look.set(...INTRO_LOOK);
+    if (fly > 0) {
+      // Злітаємо: висота набирається швидше, ніж камера відлітає назад
+      const k = ease(fly);
+      const h = easeOut(fly);
+      pos.set(
+        THREE.MathUtils.lerp(pos.x, OVERVIEW[0], k),
+        THREE.MathUtils.lerp(pos.y, OVERVIEW[1], h),
+        THREE.MathUtils.lerp(pos.z, OVERVIEW[2], k)
+      );
+      look.set(
+        THREE.MathUtils.lerp(INTRO_LOOK[0], OVERVIEW[3], k),
+        THREE.MathUtils.lerp(INTRO_LOOK[1], OVERVIEW[4], k),
+        THREE.MathUtils.lerp(INTRO_LOOK[2], OVERVIEW[5], k)
+      );
+    }
+    camera.position.copy(pos);
+    camera.lookAt(look);
+
+    if (t >= INTRO_TIME && !done.current) {
+      done.current = true;
+      onDone();
+    }
+  });
+
+  return null;
+}
+
+// Екскурсія базою (~33 с): в'їзд через КПП -> ряд боксів -> склад зовні і всередині -> офіс -> огляд.
+// Розділи для підписів на екрані: з якої секунди починаються
+const TOUR_CHAPTERS = [0, 6, 16.5, 26, 30.5];
+const TOUR_TIME = 33;
+
+// Точки маршруту камери: час, де камера, куди дивиться. Рахуємо від розмірів будівель у моделі
+function tourKeys(info) {
+  const W = info.buildings.warehouse;
+  const O = info.buildings.office;
+  const p1 = info.plates.box_01;
+  const p10 = info.plates.box_10;
+  const xd = p1.box.max.x; // бік боксів з воротами
+  const z1 = p1.center.z;
+  const z10 = p10.center.z;
+  const v = (x, y, z) => new THREE.Vector3(x, y, z);
+  return [
+    [0, v(...INTRO_START), v(...INTRO_LOOK)],
+    [1.5, v(3.5, 1.8, 33), v(...INTRO_LOOK)],
+    [3.5, v(3.5, 2.2, 14), v(-8, 2, 0)],
+    [6, v(-22, 9, z1 + 12), v(xd - 4, 1.5, z1)],
+    [8, v(xd + 15, 7.5, z1 + 4), v(xd - 4, 1.5, z1 - 8)],
+    [14, v(xd + 15, 7.5, z10 + 2), v(xd - 4, 1.5, z10 - 10)],
+    [16.2, v(xd + 12, 20, z10 + 6), v(W.center.x, 2, W.center.z)],
+    [17.8, v(W.box.min.x - 6, 15, W.box.max.z + 14), v(W.center.x + 6, 2, W.box.max.z)],
+    [19, v(W.center.x + 24, 10, W.box.max.z + 24), v(W.center.x + 8, 2, W.box.max.z)],
+    [21.5, v(W.center.x, 16, W.box.max.z + 3), v(W.center.x, 0, W.center.z - 2)],
+    [24, v(W.box.max.x + 3, 14, W.center.z), v(W.center.x - 8, 0, W.center.z - 4)],
+    [26.5, v(O.center.x - 6, 18, O.center.z - 22), v(O.center.x, 3, O.center.z)],
+    [29, v(O.center.x + 16, 12, O.center.z + 16), v(O.center.x, 1.5, O.center.z)],
+    [TOUR_TIME - 1.2, v(...OVERVIEW.slice(0, 3)), v(...OVERVIEW.slice(3))],
+    [TOUR_TIME, v(...OVERVIEW.slice(0, 3)), v(...OVERVIEW.slice(3))]
+  ];
+}
+
+// Що ховаємо під час екскурсії, щоб було видно всередині
+function tourHidden(t, name, openBox) {
+  if (name.startsWith('boxes_roof_')) return t > 6 && t < 16 && openBox(name);
+  if (name === 'warehouse_roof') return t > 19.5 && t < 26;
+  if (name === 'office_roof') return t > 25.5 && t < 31;
+  if (name === 'office_upper') return t > 27.8 && t < 31;
+  return false;
+}
+
+function TourCamera({ info, timeRef, onChapter, progressRef, onDone }) {
+  const { camera } = useThree();
+  const chapter = useRef(-1);
+  const done = useRef(false);
+  const keys = useMemo(() => tourKeys(info), [info]);
+  const goalPos = useMemo(() => new THREE.Vector3(), []);
+  const goalLook = useMemo(() => new THREE.Vector3(), []);
+  const look = useRef(null);
+
+  useEffect(() => {
+    timeRef.current = 0;
+    camera.fov = 45;
+    camera.near = 0.3;
+    camera.updateProjectionMatrix();
+    return () => {
+      setBarrier(info.barriers, 'site_barrier_in', 0);
+      timeRef.current = null;
+    };
+  }, [camera, info, timeRef]);
+
+  useFrame((_, delta) => {
+    const t = (timeRef.current += Math.min(delta, 1 / 30));
+
+    setBarrier(info.barriers, 'site_barrier_in', (easeOut(span(t, 0.3, 1.5)) - ease(span(t, 4.3, 5.5))) * 1.45);
+
+    // Де камера мала б бути зараз: між двома точками маршруту
+    let i = 0;
+    while (i < keys.length - 2 && t >= keys[i + 1][0]) i++;
+    const [t0, p0, l0] = keys[i];
+    const [t1, p1, l1] = keys[i + 1];
+    const f = THREE.MathUtils.clamp((t - t0) / (t1 - t0), 0, 1);
+    goalPos.lerpVectors(p0, p1, f);
+    goalLook.lerpVectors(l0, l1, f);
+
+    // Камера плавно «доганяє» маршрут — так повороти виходять м'якими, без ривків
+    if (!look.current) {
+      look.current = goalLook.clone();
+      camera.position.copy(goalPos);
+    }
+    const k = 1 - Math.exp(-2.6 * Math.min(delta, 1 / 30));
+    camera.position.lerp(goalPos, k);
+    look.current.lerp(goalLook, k);
+    camera.lookAt(look.current);
+
+    let c = 0;
+    while (c < TOUR_CHAPTERS.length - 1 && t >= TOUR_CHAPTERS[c + 1]) c++;
+    if (c !== chapter.current) {
+      chapter.current = c;
+      onChapter(c);
+    }
+    if (progressRef.current) progressRef.current.style.width = Math.min(100, (t / TOUR_TIME) * 100) + '%';
+
+    if (t >= TOUR_TIME && !done.current) {
+      done.current = true;
+      onDone();
+    }
+  });
+
+  return null;
+}
+
+// Вночі під ліхтарями і біля воріт на землі світлі плями
+function NightPools({ plates }) {
+  const spots = useMemo(() => {
+    const list = POLES.map(([x, y, a]) => [x + 1.55 * Math.cos(a), -(y + 1.55 * Math.sin(a)), 9]);
+    // Ліхтар над воротами кожного бокса
+    for (const [key, plate] of Object.entries(plates)) {
+      if (key.startsWith('box_')) list.push([plate.box.max.x + 1.2, plate.center.z, 5]);
+    }
+    return list.concat(NIGHT_SPOTS);
+  }, [plates]);
+
+  const material = useMemo(() => new THREE.MeshBasicMaterial({
+    map: makeGlowTexture(),
+    color: '#ffc58a',
+    transparent: true,
+    opacity: 0.45,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  }), []);
+
+  return spots.map(([x, z, r], i) => (
+    <mesh key={i} position={[x, 0.09, z]} rotation-x={-Math.PI / 2} material={material} renderOrder={2}>
+      <planeGeometry args={[r * 2, r * 2]} />
+    </mesh>
+  ));
+}
+
+function Scene({ base, units, focus, setFocus, selected, setSelected, floor, walk, padRef, intro, onIntroDone, night, tour, tourTime, onChapter, progressRef, onTourDone }) {
   const { camera } = useThree();
   const controls = useRef();
   const wasWalk = useRef(false);
@@ -339,6 +626,17 @@ function Scene({ base, units, focus, setFocus, selected, setSelected, floor, wal
     }
   }, [info, units, focus, selected, walk]);
 
+  // День / ніч: ліхтарі, вікна і відбиття неба
+  useEffect(() => {
+    for (const { mat, base: power, street } of info.lamps) {
+      mat.emissiveIntensity = night ? power * 1.6 : street ? 0 : power;
+    }
+    for (const mat of info.glass) {
+      mat.emissive.set(night ? '#ffbe73' : '#000000');
+      mat.emissiveIntensity = night ? 2.2 : 0;
+    }
+  }, [night, info]);
+
   // Всередині ширший кут огляду
   useEffect(() => {
     camera.fov = walk ? 70 : 45;
@@ -349,12 +647,12 @@ function Scene({ base, units, focus, setFocus, selected, setSelected, floor, wal
   // Межі руху камери в огляді
   useEffect(() => {
     controls.current?.setBoundary(BOUNDARY);
-  }, [walk]);
+  }, [walk, intro, tour]);
 
   // Політ камери: огляд бази / будівля / бокс
   useEffect(() => {
     const c = controls.current;
-    if (walk || !c) return;
+    if (walk || intro || tour || !c) return;
     // Після прогулянки ставимо камеру одразу, без прольоту крізь стіни
     const smooth = !wasWalk.current;
     wasWalk.current = false;
@@ -378,16 +676,17 @@ function Scene({ base, units, focus, setFocus, selected, setSelected, floor, wal
       center.x, 1, center.z,
       smooth
     );
-  }, [focus, selected, walk, info]);
+  }, [focus, selected, walk, intro, tour, info]);
 
+  // Після прогулянки і після в'їзду камера вже на місці — ставимо без прольоту
   useEffect(() => {
-    if (walk) wasWalk.current = true;
-  }, [walk]);
+    if (walk || intro || tour) wasWalk.current = true;
+  }, [walk, intro, tour]);
 
   // Ближня площина відсікання залежить від відстані — так далеко нічого не мерехтить
   const target = useMemo(() => new THREE.Vector3(), []);
   useFrame((_, delta) => {
-    if (!walk && controls.current) {
+    if (!walk && !intro && !tour && controls.current) {
       controls.current.getTarget(target);
       const near = THREE.MathUtils.clamp(camera.position.distanceTo(target) * 0.02, 0.3, 4);
       if (Math.abs(near - camera.near) > 0.05) {
@@ -399,7 +698,13 @@ function Scene({ base, units, focus, setFocus, selected, setSelected, floor, wal
     // Плавно ховаємо дахи і 2 поверх
     for (const [name, part] of Object.entries(info.fades)) {
       let goal = 1;
-      if (!walk) {
+      if (tour) {
+        const openBox = n => {
+          const unit = units.find(u => u.model_key === 'box_' + n.slice(-2));
+          return unit && isOpen(unit);
+        };
+        if (tourTime.current !== null && tourHidden(tourTime.current, name, openBox)) goal = 0;
+      } else if (!walk) {
         if (name === 'office_roof' && focus === 'office') goal = 0;
         if (name === 'office_upper' && focus === 'office' && floor === 1) goal = 0;
         if (name === 'warehouse_roof' && focus === 'warehouse') goal = 0;
@@ -408,10 +713,10 @@ function Scene({ base, units, focus, setFocus, selected, setSelected, floor, wal
           if (unit && isOpen(unit)) goal = 0;
         }
       }
-      part.opacity = walk ? goal : THREE.MathUtils.damp(part.opacity, goal, 4, delta);
-      part.mats.forEach(m => {
-        m.opacity = part.opacity;
-        m.depthWrite = part.opacity > 0.95;
+      part.opacity = walk ? goal : THREE.MathUtils.damp(part.opacity, goal, tour ? 2.5 : 4, delta);
+      part.mats.forEach(({ mat, base: alpha, glassy }) => {
+        mat.opacity = alpha * part.opacity;
+        mat.depthWrite = !glassy && part.opacity > 0.95;
       });
       part.node.visible = part.opacity > 0.02;
     }
@@ -428,34 +733,54 @@ function Scene({ base, units, focus, setFocus, selected, setSelected, floor, wal
 
   return (
     <>
-      {walk ? (
+      {intro ? (
+        <IntroCamera barriers={info.barriers} onDone={onIntroDone} />
+      ) : tour ? (
+        <TourCamera info={info} timeRef={tourTime} onChapter={onChapter} progressRef={progressRef} onDone={onTourDone} />
+      ) : walk ? (
         <WalkController walk={walk} walls={info.walls[walk.building]} padRef={padRef} />
       ) : (
         <CameraControls
           ref={controls}
           makeDefault
           minDistance={12}
-          maxDistance={260}
+          maxDistance={150}
           maxPolarAngle={Math.PI / 2.2}
           smoothTime={0.6}
         />
       )}
 
-      <Sky sunPosition={[80, 60, 60]} turbidity={6} rayleigh={1.2} />
-      <fog attach="fog" args={['#cbd5e1', 200, 450]} />
+      {night ? (
+        <>
+          <color attach="background" args={['#0a101c']} />
+          <Stars radius={320} depth={60} count={2500} factor={5} fade speed={0.4} />
+          <fog attach="fog" args={['#0a101c', 140, 360]} />
+          <NightPools plates={info.plates} />
+          <EffectComposer multisampling={4}>
+            <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.2} intensity={0.9} />
+            <ToneMapping />
+          </EffectComposer>
+        </>
+      ) : (
+        <>
+          <Sky sunPosition={[80, 60, 60]} turbidity={6} rayleigh={1.2} />
+          <fog attach="fog" args={['#cbd5e1', 160, 380]} />
+        </>
+      )}
       {/* Відбиття для металу і скла (рахується локально, без завантаження картинок) */}
-      <Environment resolution={256} frames={1}>
+      <Environment resolution={256} frames={1} environmentIntensity={night ? 0.12 : 1}>
         <Lightformer intensity={1.5} position={[0, 60, 0]} rotation-x={Math.PI / 2} scale={[300, 300, 1]} />
         <Lightformer intensity={0.8} color="#bfdbfe" position={[0, 15, -150]} scale={[300, 40, 1]} />
         <Lightformer intensity={0.8} color="#fde68a" position={[150, 15, 0]} rotation-y={-Math.PI / 2} scale={[300, 40, 1]} />
         <Lightformer intensity={0.5} position={[-150, 15, 0]} rotation-y={Math.PI / 2} scale={[300, 40, 1]} />
       </Environment>
-      <hemisphereLight args={['#dbeafe', '#4d7c0f', 0.6]} />
+      <hemisphereLight args={night ? ['#334155', '#0f172a', 0.25] : ['#dbeafe', '#4d7c0f', 0.6]} />
       {/* Всередині під дахом темно, тому додаємо рівне світло */}
       <ambientLight intensity={walk ? 1.6 : 0} />
       <directionalLight
         position={[80, 120, 60]}
-        intensity={2.4}
+        intensity={night ? 0.35 : 2.4}
+        color={night ? '#a5b4fc' : '#ffffff'}
         castShadow
         shadow-mapSize={[4096, 4096]}
         shadow-bias={-0.0008}
@@ -470,8 +795,15 @@ function Scene({ base, units, focus, setFocus, selected, setSelected, floor, wal
 
       <primitive object={info.scene} onClick={clickPlate} />
 
+      {/* Трава до самого горизонту, щоб при віддаленні не було видно краю землі */}
+      {info.grass && (
+        <mesh rotation-x={-Math.PI / 2} position={[0, -0.08, 0]} material={info.grass} raycast={() => null}>
+          <circleGeometry args={[2000, 48]} />
+        </mesh>
+      )}
+
       {/* Невидимі коробки навколо будівель: наведення і клік */}
-      {!walk && Object.entries(info.buildings).map(([b, { center, size }]) => (
+      {!walk && !intro && !tour && Object.entries(info.buildings).map(([b, { center, size }]) => (
         <mesh
           key={b}
           position={[center.x, size.y / 2, center.z]}
@@ -486,14 +818,14 @@ function Scene({ base, units, focus, setFocus, selected, setSelected, floor, wal
       ))}
 
       {/* Назви будівель над дахами */}
-      {!walk && Object.entries(info.buildings).map(([b, { center, size }]) => (
+      {!walk && !intro && !tour && Object.entries(info.buildings).map(([b, { center, size }]) => (
         <Html key={b} position={[center.x, size.y + 3, center.z]} center zIndexRange={[20, 0]}>
           <button
             onPointerDown={stop}
             onPointerUp={stop}
             onClick={e => { stop(e); setSelected(null); setFocus(b); }}
             className={'px-3 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap shadow ' +
-              (focus === b ? 'bg-brand text-slate-900' : 'bg-slate-900/85 text-white hover:bg-slate-800')}
+              (focus === b ? 'bg-brand text-white' : 'bg-graphite/90 text-white hover:bg-graphite')}
           >
             {BUILDINGS[b]}
           </button>
@@ -501,7 +833,7 @@ function Scene({ base, units, focus, setFocus, selected, setSelected, floor, wal
       ))}
 
       {/* Номери боксів: великі кнопки, щоб легко натиснути пальцем */}
-      {focus === 'boxes' && !walk && Object.entries(info.plates).map(([key, plate]) => {
+      {focus === 'boxes' && !walk && !tour && Object.entries(info.plates).map(([key, plate]) => {
         const unit = units.find(u => u.model_key === key);
         if (!unit) return null;
         return (
@@ -544,7 +876,7 @@ function UnitInfo({ unit }) {
 }
 
 // Панель: справа на комп'ютері, знизу на телефоні
-function Panel({ units, focus, setFocus, selected, setSelected, floor, setFloor, walk, enter, exit }) {
+function Panel({ units, focus, setFocus, selected, setSelected, floor, setFloor, walk, enter, exit, onTour }) {
   if (walk) {
     return (
       <Card className="p-4">
@@ -582,6 +914,7 @@ function Panel({ units, focus, setFocus, selected, setSelected, floor, setFloor,
             <Button key={b} variant="outline" className="text-sm py-1" onClick={() => setFocus(b)}>{title}</Button>
           ))}
         </div>
+        <Button className="w-full mt-3 md:hidden" onClick={onTour}>Облетіти базу</Button>
       </Card>
     );
   }
@@ -674,19 +1007,108 @@ function BaseScene(props) {
   return <Scene base={base} {...props} />;
 }
 
-export default function Base3D() {
+// Підписи під час екскурсії: що зараз показуємо + смужка, скільки лишилось
+function TourOverlay({ chapter, units, progressRef, onStop }) {
+  const free = units.filter(u => (u.model_key || '').startsWith('box_') && u.status === 'free').length;
+  const titles = [
+    ['В’їзд на базу', 'Охорона на КПП і камери — цілодобово'],
+    ['Бокси', free ? `10 боксів по 90 м², зараз вільно ${free}` : '10 боксів по 90 м², ворота 5 м'],
+    ['Склад №1', '970 м², три доки для фур і офіс усередині'],
+    ['Офіс', '640 м² на двох поверхах, 16 робочих місць'],
+    ['Оберіть своє', 'Натисніть на будівлю, щоб зазирнути всередину']
+  ];
+  const [title, text] = titles[chapter];
+
+  return (
+    <>
+      <div key={chapter} className="fade-up pointer-events-none absolute z-20 left-4 bottom-8 md:left-8 md:bottom-10 max-w-md">
+        <div className="flex items-stretch gap-3">
+          <span className="w-1.5 rounded-full bg-brand" />
+          <div className="text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.7)]">
+            <p className="font-display text-3xl md:text-5xl font-bold leading-tight">{title}</p>
+            <p className="mt-1 md:text-lg">{text}</p>
+          </div>
+        </div>
+      </div>
+
+      <button
+        onClick={onStop}
+        className="absolute z-30 right-4 top-4 px-4 py-2 rounded-md bg-graphite/80 text-white text-sm font-semibold hover:bg-graphite"
+      >
+        Зупинити
+      </button>
+
+      <div className="absolute z-30 inset-x-0 bottom-0 h-1.5 bg-black/30">
+        <div ref={progressRef} className="h-full bg-brand" style={{ width: 0 }} />
+      </div>
+    </>
+  );
+}
+
+// className — висота блоку; children — заголовок поверх 3D, з'являється після в'їзду
+export default function Base3D({ className = 'h-[75vh] min-h-[520px]', children }) {
+  const { night } = useTheme();
+  const [intro, setIntro] = useState(() => !introSeen());
   const [units, setUnits] = useState([]);
   const [focus, setFocus] = useState(null);
   const [selected, setSelected] = useState(null);
   const [floor, setFloor] = useState(2);
   const [walk, setWalk] = useState(null);
   const [dark, setDark] = useState(false);
+  const [tour, setTour] = useState(false);
+  const [chapter, setChapter] = useState(0);
+  const tourTime = useRef(null);
+  const progressRef = useRef(null);
   const padRef = useRef({ step() {}, turn() {} });
   const baseRef = useRef(null);
 
   useEffect(() => {
     api('/units').then(setUnits).catch(() => setUnits([]));
   }, []);
+
+  // Кнопки «Подивитися в 3D» на головній надсилають подію з назвою будівлі
+  useEffect(() => {
+    function onFocus(e) {
+      endIntro();
+      setTour(false);
+      setWalk(null);
+      setSelected(null);
+      setFocus(e.detail);
+    }
+    window.addEventListener('base3d:focus', onFocus);
+    return () => window.removeEventListener('base3d:focus', onFocus);
+  }, []);
+
+  // Esc пропускає в'їзд і зупиняє екскурсію
+  useEffect(() => {
+    if (!intro && !tour) return;
+    const onKey = e => {
+      if (e.key !== 'Escape') return;
+      if (intro) endIntro();
+      else stopTour();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [intro, tour]);
+
+  function startTour() {
+    withFade(() => {
+      setWalk(null);
+      setSelected(null);
+      setFocus(null);
+      setChapter(0);
+      setTour(true);
+    });
+  }
+
+  function stopTour() {
+    withFade(() => setTour(false));
+  }
+
+  function endIntro() {
+    try { sessionStorage.setItem('intro', '1'); } catch { /* приватний режим */ }
+    setIntro(false);
+  }
 
   // Плавне затемнення екрана під час переходу всередину і назад
   function withFade(fn) {
@@ -726,7 +1148,7 @@ export default function Base3D() {
   }
 
   return (
-    <div className="relative w-full h-[75vh] min-h-[520px] bg-slate-200 overflow-hidden">
+    <div className={'relative w-full overflow-hidden ' + (night ? 'bg-[#0a101c] ' : 'bg-slate-300 ') + className}>
       <Canvas
         shadows
         dpr={[1, 1.5]}
@@ -744,13 +1166,50 @@ export default function Base3D() {
             floor={floor}
             walk={walk}
             padRef={padRef}
+            intro={intro}
+            onIntroDone={endIntro}
+            night={night}
+            tour={tour}
+            tourTime={tourTime}
+            onChapter={setChapter}
+            progressRef={progressRef}
+            onTourDone={() => setTour(false)}
           />
         </Suspense>
       </Canvas>
 
       <div className={'absolute inset-0 bg-slate-900 pointer-events-none transition-opacity duration-300 ' + (dark ? 'opacity-100' : 'opacity-0')} />
 
-      <div className="absolute z-30 inset-x-2 bottom-2 max-h-[48%] overflow-y-auto md:inset-x-auto md:bottom-auto md:top-4 md:right-4 md:w-80 md:max-h-[calc(100%-2rem)]">
+      {intro && (
+        <button
+          onClick={endIntro}
+          className="absolute z-30 right-4 bottom-4 px-4 py-2 rounded-md bg-graphite/80 text-white text-sm font-semibold hover:bg-graphite"
+        >
+          Пропустити
+        </button>
+      )}
+
+      {!intro && !walk && !tour && children}
+
+      {/* Кнопка екскурсії внизу праворуч (на телефоні вона в панелі) */}
+      {!intro && !walk && !tour && (
+        <button
+          onClick={startTour}
+          className="group hidden md:flex absolute z-30 right-4 bottom-4 items-center gap-3 pl-3 pr-5 py-3 rounded-lg bg-graphite/90 text-left text-white shadow-xl hover:bg-graphite"
+        >
+          <span className="w-11 h-11 rounded-full bg-brand flex items-center justify-center transition-transform group-hover:scale-110">
+            <svg viewBox="0 0 24 24" className="w-5 h-5 ml-0.5" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+          </span>
+          <span>
+            <span className="block font-display font-bold">Облетіти базу</span>
+            <span className="block text-sm text-slate-300">Екскурсія на пів хвилини</span>
+          </span>
+        </button>
+      )}
+
+      {tour && <TourOverlay chapter={chapter} units={units} progressRef={progressRef} onStop={stopTour} />}
+
+      {!intro && !tour && <div className="absolute z-30 inset-x-2 bottom-2 max-h-[48%] overflow-y-auto md:inset-x-auto md:bottom-auto md:top-4 md:right-4 md:w-80 md:max-h-[calc(100%-2rem)]">
         <Panel
           units={units}
           focus={focus}
@@ -762,8 +1221,9 @@ export default function Base3D() {
           walk={walk}
           enter={enter}
           exit={exit}
+          onTour={startTour}
         />
-      </div>
+      </div>}
 
       {walk && (
         <div className="absolute z-30 left-4 top-4 md:top-auto md:bottom-6">
