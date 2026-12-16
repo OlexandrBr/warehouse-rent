@@ -7,6 +7,8 @@ import { Button } from './ui.jsx';
 import RequestForm from './RequestForm.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { unitTypes } from '../api.js';
+import FavoriteButton from './FavoriteButton.jsx';
+import CompareCheckbox from './CompareCheckbox.jsx';
 
 // Якщо фото немає — беремо рендер з 3D-моделі за типом
 const TYPE_IMG = { box: '/img/boxes.jpg', warehouse: '/img/warehouse.jpg', office: '/img/office.jpg' };
@@ -88,6 +90,8 @@ export default function UnitCard({ unit }) {
       </div>
 
       <div className="mt-auto px-3 pb-3 flex items-center gap-3">
+        <FavoriteButton unitId={unit.id} />
+        <CompareCheckbox unitId={unit.id} />
         {free && user?.role !== 'admin' && (
           <Button className="flex-1" onClick={() => setShowForm(true)}>Орендувати</Button>
         )}

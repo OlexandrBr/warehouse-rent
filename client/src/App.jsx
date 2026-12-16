@@ -10,6 +10,8 @@ import AdminUnits from './pages/AdminUnits.jsx';
 import AdminUsers from './pages/AdminUsers.jsx';
 import AdminStats from './pages/AdminStats.jsx';
 import { useAuth } from './context/AuthContext.jsx';
+import Favorites from './pages/Favorites.jsx';
+import Compare from './pages/Compare.jsx';
 
 // Пускає на сторінку тільки авторизованих (і за потреби тільки адміна)
 function Private({ children, admin }) {
@@ -26,6 +28,8 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
         <Route path="/catalog" element={<Catalog />} />
+        <Route path="/favorites" element={<Private><Favorites /></Private>} />
+        <Route path="/compare" element={<Compare />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 

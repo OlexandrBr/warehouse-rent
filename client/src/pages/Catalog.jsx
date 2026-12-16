@@ -1,31 +1,49 @@
-// ЗРАЗКОВА СТОРІНКА.
-// Інші сторінки робимо так само: useState для даних, useEffect для запиту,
-// api() для звернення до сервера, компоненти з components/ui.jsx для вигляду.
 
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import UnitCard from '../components/UnitCard.jsx';
 import { Input, Select, Button, PageTitle, ErrorText } from '../components/ui.jsx';
 
-const emptyFilters = { type: '', status: '', minArea: '', maxArea: '', maxPrice: '' };
+const emptyFilters = {
+  type: '',
+  status: '',
+  minArea: '',
+  maxArea: '',
+  maxPrice: '',
+  q: '',
+  sort: ''
+};
 
 export default function Catalog() {
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const [units, setUnits] = useState([]);
-  const [filters, setFilters] = useState(emptyFilters);
+  const [filters, setFilters] = useState(() => ({
+    ...emptyFilters,
+    type: searchParams.get('type') || ''
+  }));
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   function load(f = filters) {
     setLoading(true);
-    // прибираємо порожні фільтри і робимо рядок ?type=box&maxPrice=2000
-    const query = new URLSearchParams(Object.entries(f).filter(([, v]) => v !== '')).toString();
+    setError('');
+
+    const query = new URLSearchParams(
+      Object.entries(f).filter(([, v]) => v !== '')
+    ).toString();
+
     api('/units' + (query ? '?' + query : ''))
       .then(setUnits)
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
 
   function change(e) {
     setFilters({ ...filters, [e.target.name]: e.target.value });
@@ -33,7 +51,20 @@ export default function Catalog() {
 
   function reset() {
     setFilters(emptyFilters);
+    setSearchParams({});
     load(emptyFilters);
+  }
+
+  function submit(e) {
+    e.preventDefault();
+
+    if (filters.type) {
+      setSearchParams({ type: filters.type });
+    } else {
+      setSearchParams({});
+    }
+
+    load();
   }
 
   return (
@@ -41,26 +72,45 @@ export default function Catalog() {
       <PageTitle>Каталог приміщень</PageTitle>
 
       <form
-        onSubmit={e => { e.preventDefault(); load(); }}
-        className="bg-white rounded-xl border border-slate-200 p-4 mb-6 grid grid-cols-2 md:grid-cols-6 gap-3 items-end"
+        onSubmit={submit}
+        className="bg-white dark:bg-graphite-2 rounded-xl border border-slate-200 dark:border-white/10 p-4 mb-6 grid grid-cols-2 md:grid-cols-4 gap-3 items-end"
       >
+        <Input
+          label="Пошук за назвою"
+          name="q"
+          value={filters.q}
+          onChange={change}
+          placeholder="Наприклад, Бокс 01"
+        />
+
         <Select label="Тип" name="type" value={filters.type} onChange={change}>
           <option value="">Усі</option>
           <option value="box">Бокс</option>
           <option value="warehouse">Склад</option>
           <option value="office">Офіс</option>
         </Select>
+
         <Select label="Статус" name="status" value={filters.status} onChange={change}>
           <option value="">Усі</option>
           <option value="free">Вільні</option>
           <option value="busy">Зайняті</option>
         </Select>
+
+        <Select label="Сортування" name="sort" value={filters.sort} onChange={change}>
+          <option value="">За замовчуванням</option>
+          <option value="price_asc">Ціна: від дешевих</option>
+          <option value="price_desc">Ціна: від дорогих</option>
+          <option value="area_asc">Площа: від меншої</option>
+          <option value="area_desc">Площа: від більшої</option>
+        </Select>
+
         <Input label="Площа від, м²" name="minArea" type="number" value={filters.minArea} onChange={change} />
         <Input label="Площа до, м²" name="maxArea" type="number" value={filters.maxArea} onChange={change} />
         <Input label="Ціна до, грн" name="maxPrice" type="number" value={filters.maxPrice} onChange={change} />
+
         <div className="flex gap-2">
           <Button type="submit">Знайти</Button>
-          <Button type="button" variant="outline" onClick={reset}>×</Button>
+          <Button type="button" variant="outline" onClick={reset}>Скинути</Button>
         </div>
       </form>
 
@@ -69,7 +119,12 @@ export default function Catalog() {
       {loading ? (
         <p>Завантаження...</p>
       ) : units.length === 0 ? (
-        <p className="text-slate-500">Нічого не знайдено</p>
+        <div className="text-slate-500">
+          <p>Нічого не знайдено</p>
+          <button onClick={reset} className="text-brand-dark underline mt-2">
+            Скинути фільтри
+          </button>
+        </div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {units.map(u => <UnitCard key={u.id} unit={u} />)}

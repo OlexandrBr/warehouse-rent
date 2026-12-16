@@ -8,6 +8,7 @@ import contractRoutes from './routes/contracts.js';
 import invoiceRoutes from './routes/invoices.js';
 import userRoutes from './routes/users.js';
 import statsRoutes from './routes/stats.js';
+import favoriteRoutes from './routes/favorites.js';
 
 if (!process.env.JWT_SECRET) {
   process.env.JWT_SECRET = 'dev_secret';
@@ -30,6 +31,7 @@ app.use('/api/contracts', contractRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/favorites', favoriteRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Не знайдено' }));
 
