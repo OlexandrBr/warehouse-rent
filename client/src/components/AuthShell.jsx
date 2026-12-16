@@ -3,12 +3,12 @@
 
 export default function AuthShell({ title, note, children, footer }) {
   return (
-    <div className="grid md:grid-cols-2 min-h-[calc(100svh-4rem)]">
+    <div className="flex-1 grid md:grid-cols-2 md:min-h-[520px]">
       {/* Фото бази (на телефоні ховаємо) */}
       <div className="relative hidden md:block">
         <img src="/img/warehouse.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-graphite via-graphite/40 to-transparent" />
-        <div className="absolute left-10 right-10 bottom-10 text-white">
+        <div className="absolute left-10 right-10 bottom-20 text-white">
           <p className="font-display text-3xl lg:text-4xl font-bold leading-tight">Бокси, склад і офіс на одній базі</p>
           <p className="mt-3 text-slate-300 max-w-md">
             Заявка онлайн, договір і рахунки в особистому кабінеті, пропуск на в’їзд — у телефоні.

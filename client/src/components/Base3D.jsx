@@ -9,7 +9,7 @@
 // При першому відкритті — в'їзд через КПП (шлагбаум site_barrier_in піднімається).
 // Вночі світять ліхтарі і вікна, світло обробляє Bloom.
 
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useGLTF, CameraControls, Html, Sky, Stars, Environment, Lightformer, useProgress } from '@react-three/drei';
@@ -603,8 +603,8 @@ function NightPools({ plates }) {
   ));
 }
 
-function Scene({ base, units, focus, setFocus, selected, setSelected, floor, walk, padRef, intro, onIntroDone, night, tour, tourTime, onChapter, progressRef, onTourDone }) {
-  const { camera } = useThree();
+function Scene({ base, units, focus, setFocus, selected, setSelected, floor, walk, padRef, intro, onIntroDone, night, tour, tourTime, onChapter, progressRef, onTourDone, onWheelHint }) {
+  const { camera, gl } = useThree();
   const controls = useRef();
   const wasWalk = useRef(false);
   const [hover, setHover] = useState(null);
@@ -625,6 +625,31 @@ function Scene({ base, units, focus, setFocus, selected, setSelected, floor, wal
       }
     }
   }, [info, units, focus, selected, walk]);
+
+  // Коліщатко миші гортає сторінку, а карта наближається тільки з Ctrl (як у Google Maps на сайтах).
+  // На телефоні: пальцем вгору-вниз гортаємо сторінку, вліво-вправо крутимо базу, двома пальцями — наближення.
+  useEffect(() => {
+    const c = controls.current;
+    if (!c || walk || intro || tour) return;
+    const A = c.constructor.ACTION;
+    const canvas = gl.domElement;
+    const box = canvas.parentElement;
+    c.mouseButtons.wheel = A.NONE;
+    canvas.style.touchAction = 'pan-y';
+
+    // Спрацьовує раніше, ніж обробник камери, і вирішує, чи наближати
+    function onWheel(e) {
+      const zoom = e.ctrlKey || e.metaKey;
+      c.mouseButtons.wheel = zoom ? A.DOLLY : A.NONE;
+      if (!zoom) onWheelHint();
+    }
+    box.addEventListener('wheel', onWheel, { capture: true });
+    return () => {
+      box.removeEventListener('wheel', onWheel, { capture: true });
+      c.mouseButtons.wheel = A.DOLLY;
+      canvas.style.touchAction = 'none';
+    };
+  }, [walk, intro, tour, gl, onWheelHint]);
 
   // День / ніч: ліхтарі, вікна і відбиття неба
   useEffect(() => {
@@ -907,7 +932,7 @@ function Panel({ units, focus, setFocus, selected, setSelected, floor, setFloor,
       <Card className="p-4">
         <h2 className="font-bold text-lg mb-1">Наша база</h2>
         <p className="text-slate-500 text-sm mb-3">
-          Натисніть на будівлю або на її назву, щоб зазирнути всередину. Крутіть мишкою або пальцем.
+          Натисніть на будівлю або на її назву, щоб зазирнути всередину. Тягніть мишкою, щоб покрутити, а Ctrl + коліщатко наближає.
         </p>
         <div className="flex flex-wrap gap-2">
           {Object.entries(BUILDINGS).map(([b, title]) => (
@@ -1056,6 +1081,8 @@ export default function Base3D({ className = 'h-[75vh] min-h-[520px]', children 
   const [walk, setWalk] = useState(null);
   const [dark, setDark] = useState(false);
   const [tour, setTour] = useState(false);
+  const [wheelHint, setWheelHint] = useState(false);
+  const hintTimer = useRef(null);
   const [chapter, setChapter] = useState(0);
   const tourTime = useRef(null);
   const progressRef = useRef(null);
@@ -1090,6 +1117,13 @@ export default function Base3D({ className = 'h-[75vh] min-h-[520px]', children 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [intro, tour]);
+
+  // Підказка «Ctrl + коліщатко», коли людина гортає сторінку над картою
+  const showWheelHint = useCallback(() => {
+    setWheelHint(true);
+    clearTimeout(hintTimer.current);
+    hintTimer.current = setTimeout(() => setWheelHint(false), 1400);
+  }, []);
 
   function startTour() {
     withFade(() => {
@@ -1174,6 +1208,7 @@ export default function Base3D({ className = 'h-[75vh] min-h-[520px]', children 
             onChapter={setChapter}
             progressRef={progressRef}
             onTourDone={() => setTour(false)}
+            onWheelHint={showWheelHint}
           />
         </Suspense>
       </Canvas>
@@ -1205,6 +1240,14 @@ export default function Base3D({ className = 'h-[75vh] min-h-[520px]', children 
             <span className="block text-sm text-slate-300">Екскурсія на пів хвилини</span>
           </span>
         </button>
+      )}
+
+      {wheelHint && (
+        <div className="pointer-events-none absolute z-40 inset-0 flex items-center justify-center bg-black/25">
+          <p className="px-5 py-3 rounded-lg bg-graphite/90 text-white font-semibold">
+            Щоб наблизити базу, утримуйте Ctrl і крутіть коліщатко
+          </p>
+        </div>
       )}
 
       {tour && <TourOverlay chapter={chapter} units={units} progressRef={progressRef} onStop={stopTour} />}
