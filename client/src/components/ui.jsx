@@ -52,10 +52,10 @@ export function Card({ children, className = '' }) {
 
 export function Badge({ children, color = 'slate' }) {
   const colors = {
-    slate: 'bg-slate-100 text-slate-700',
-    green: 'bg-green-100 text-green-800',
-    red: 'bg-red-100 text-red-700',
-    yellow: 'bg-amber-100 text-amber-800'
+    slate: 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200',
+    green: 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300',
+    red: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300',
+    yellow: 'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300'
   };
   return <span className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${colors[color]}`}>{children}</span>;
 }

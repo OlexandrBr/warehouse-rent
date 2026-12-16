@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { Card, Input, Button, ErrorText } from '../components/ui.jsx';
+import { Input, Button, ErrorText } from '../components/ui.jsx';
+import AuthShell from '../components/AuthShell.jsx';
 
 export default function Register() {
   const { register } = useAuth();
@@ -25,21 +26,19 @@ export default function Register() {
   }
 
   return (
-    <div className="max-w-md mx-auto px-4 py-12">
-      <Card className="p-6">
-        <h1 className="text-2xl font-bold mb-6">Реєстрація</h1>
-        <form onSubmit={submit} className="space-y-4">
-          <Input label="Ім'я" name="name" value={form.name} onChange={change} required />
-          <Input label="Email" name="email" type="email" value={form.email} onChange={change} required />
-          <Input label="Телефон" name="phone" value={form.phone} onChange={change} placeholder="+380..." />
-          <Input label="Пароль" name="password" type="password" value={form.password} onChange={change} required minLength={6} />
-          <ErrorText>{error}</ErrorText>
-          <Button type="submit" className="w-full">Зареєструватися</Button>
-        </form>
-        <p className="text-sm text-slate-500 mt-4">
-          Вже є акаунт? <Link to="/login" className="text-brand-dark hover:underline">Увійти</Link>
-        </p>
-      </Card>
-    </div>
+    <AuthShell
+      title="Реєстрація"
+      note="Акаунт потрібен, щоб подати заявку на оренду. Це займе хвилину."
+      footer={<>Вже є акаунт? <Link to="/login" className="font-semibold text-brand-dark dark:text-brand hover:underline">Увійти</Link></>}
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <Input label="Ім'я" name="name" value={form.name} onChange={change} required />
+        <Input label="Email" name="email" type="email" value={form.email} onChange={change} required />
+        <Input label="Телефон" name="phone" value={form.phone} onChange={change} placeholder="+380..." />
+        <Input label="Пароль (від 6 символів)" name="password" type="password" value={form.password} onChange={change} required minLength={6} />
+        <ErrorText>{error}</ErrorText>
+        <Button type="submit" className="w-full py-3">Зареєструватися</Button>
+      </form>
+    </AuthShell>
   );
 }

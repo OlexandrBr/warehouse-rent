@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api, unitTypes } from '../api.js';
 import AdminNav from '../components/AdminNav.jsx';
-import { Button, Badge, Input, Select, Card, PageTitle, ErrorText } from '../components/ui.jsx';
+import { Button, Badge, Input, Select, Card, ErrorText } from '../components/ui.jsx';
+
+// Якщо фото не завантажене — рендер з 3D-моделі за типом
+const TYPE_IMG = { box: '/img/boxes.jpg', warehouse: '/img/warehouse.jpg', office: '/img/office.jpg' };
 
 const emptyForm = { title: '', type: 'box', area_m2: '', price_month: '', description: '', status: 'free' };
 
@@ -79,11 +82,10 @@ export default function AdminUnits() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
-      <PageTitle>Адмін-панель</PageTitle>
       <AdminNav />
 
       <div className="flex justify-between items-center mb-4">
-        <span className="text-slate-500 text-sm">Всього: {units.length}</span>
+        <span className="text-steel text-sm">Всього: {units.length}</span>
         <Button onClick={openNew}>+ Додати приміщення</Button>
       </div>
 
@@ -91,7 +93,7 @@ export default function AdminUnits() {
 
       {showForm && (
         <Card className="p-6 mb-6">
-          <h2 className="text-lg font-semibold mb-4">{editId ? 'Редагування' : 'Нове приміщення'}</h2>
+          <h2 className="font-display text-lg font-bold mb-4">{editId ? 'Редагування' : 'Нове приміщення'}</h2>
           <form onSubmit={save} className="grid md:grid-cols-3 gap-4">
             <Input label="Назва" name="title" value={form.title} onChange={change} required />
             <Select label="Тип" name="type" value={form.type} onChange={change}>
@@ -117,26 +119,24 @@ export default function AdminUnits() {
         </Card>
       )}
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-slate-500 text-left">
+      <div className="panel">
+        <table className="data-table">
+          <thead>
             <tr>
-              <th className="p-3">Фото</th>
-              <th className="p-3">Назва</th>
-              <th className="p-3">Тип</th>
-              <th className="p-3">Площа</th>
-              <th className="p-3">Ціна</th>
-              <th className="p-3">Статус</th>
-              <th className="p-3"></th>
+              <th>Фото</th>
+              <th>Назва</th>
+              <th>Тип</th>
+              <th>Площа</th>
+              <th>Ціна</th>
+              <th>Статус</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
             {units.map(u => (
-              <tr key={u.id} className="border-t border-slate-100">
+              <tr key={u.id}>
                 <td className="p-3">
-                  {u.photo
-                    ? <img src={u.photo} alt="" className="w-16 h-12 object-cover rounded" />
-                    : <div className="w-16 h-12 bg-slate-100 rounded" />}
+                  <img src={u.photo || TYPE_IMG[u.type]} alt="" className="w-16 h-12 object-cover rounded" />
                 </td>
                 <td className="p-3 font-medium">{u.title}</td>
                 <td className="p-3">{unitTypes[u.type]}</td>

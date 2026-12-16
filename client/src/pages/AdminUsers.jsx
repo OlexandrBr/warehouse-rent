@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import AdminNav from '../components/AdminNav.jsx';
-import { Button, Badge, Input, PageTitle, ErrorText } from '../components/ui.jsx';
+import { Button, Badge, Input, ErrorText } from '../components/ui.jsx';
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
@@ -33,35 +33,34 @@ export default function AdminUsers() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
-      <PageTitle>Адмін-панель</PageTitle>
       <AdminNav />
 
       <div className="flex items-end justify-between mb-4">
         <div className="w-72">
           <Input placeholder="Пошук за іменем або email" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <span className="text-slate-500 text-sm">Всього: {filtered.length}</span>
+        <span className="text-steel text-sm">Всього: {filtered.length}</span>
       </div>
 
       <ErrorText>{error}</ErrorText>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-slate-500 text-left">
+      <div className="panel">
+        <table className="data-table">
+          <thead>
             <tr>
-              <th className="p-3">№</th>
-              <th className="p-3">Ім'я</th>
-              <th className="p-3">Email</th>
-              <th className="p-3">Телефон</th>
-              <th className="p-3">Роль</th>
-              <th className="p-3">Договорів</th>
-              <th className="p-3">Статус</th>
-              <th className="p-3"></th>
+              <th>№</th>
+              <th>Ім'я</th>
+              <th>Email</th>
+              <th>Телефон</th>
+              <th>Роль</th>
+              <th>Договорів</th>
+              <th>Статус</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
             {filtered.map(u => (
-              <tr key={u.id} className="border-t border-slate-100">
+              <tr key={u.id}>
                 <td className="p-3">{u.id}</td>
                 <td className="p-3 font-medium">{u.name}</td>
                 <td className="p-3">{u.email}</td>

@@ -1,4 +1,4 @@
-// Меню адмінки. Нові розділи адмінки додаємо сюди.
+// Меню адмінки: темна панель «пульт керування» з вкладками. Нові розділи адмінки додаємо сюди.
 import { NavLink } from 'react-router-dom';
 
 const links = [
@@ -10,19 +10,27 @@ const links = [
 
 export default function AdminNav() {
   return (
-    <div className="flex gap-2 mb-6 border-b border-slate-200">
-      {links.map(([to, text]) => (
-        <NavLink
-          key={to}
-          to={to}
-          className={({ isActive }) =>
-            'px-4 py-2 -mb-px border-b-2 ' +
-            (isActive ? 'border-brand text-slate-900 font-medium' : 'border-transparent text-slate-500 hover:text-slate-800')
-          }
-        >
-          {text}
-        </NavLink>
-      ))}
+    <div className="mb-6 rounded-lg overflow-hidden bg-graphite text-white">
+      <div className="px-5 pt-5 pb-4">
+        <span className="text-sm text-hazard font-semibold">Пульт керування базою</span>
+        <h1 className="font-display text-2xl md:text-3xl font-bold mt-1">Адмін-панель</h1>
+      </div>
+      <nav className="flex overflow-x-auto px-3 gap-1">
+        {links.map(([to, text]) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) =>
+              'px-4 py-2.5 rounded-t-md text-sm font-semibold whitespace-nowrap ' +
+              (isActive
+                ? 'bg-concrete text-graphite dark:bg-[#16181c] dark:text-white'
+                : 'text-slate-300 hover:text-white hover:bg-white/10')
+            }
+          >
+            {text}
+          </NavLink>
+        ))}
+      </nav>
     </div>
   );
 }

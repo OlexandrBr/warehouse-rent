@@ -74,16 +74,16 @@ export default function Layout() {
   const navigate = useNavigate();
 
   const linkClass = ({ isActive }) =>
-    'px-3 py-2 rounded-md text-sm font-medium ' + (isActive ? 'bg-white/10 text-white' : 'text-slate-300 hover:text-white');
+    'px-2 sm:px-3 py-2 rounded-md text-sm font-medium ' + (isActive ? 'bg-white/10 text-white' : 'text-slate-300 hover:text-white');
 
   return (
     <div className="min-h-screen flex flex-col">
       <Shutter />
       <header className="bg-graphite border-b border-white/5 sticky top-0 z-40">
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-2 sm:gap-4">
           <Logo compact />
 
-          <nav className="flex items-center gap-1">
+          <nav className="flex items-center sm:gap-1">
             <NightToggle />
             <NavLink to="/catalog" className={linkClass}>Каталог</NavLink>
             <a href="/#how" className="hidden sm:block px-3 py-2 rounded-md text-sm font-medium text-slate-300 hover:text-white">
@@ -94,12 +94,32 @@ export default function Layout() {
               <>
                 {user.role === 'admin' && <NavLink to="/admin" className={linkClass}>Адмінка</NavLink>}
                 {user.role === 'tenant' && <NavLink to="/cabinet" className={linkClass}>Кабінет</NavLink>}
-                <span className="hidden md:inline text-slate-400 text-sm ml-2">{user.name}</span>
+                {user.role === 'tenant' && (
+                  <NavLink to="/favorites" title="Обране" className={({ isActive }) => 'w-9 h-9 rounded-md flex items-center justify-center hover:bg-white/10 ' + (isActive ? 'text-brand' : 'text-slate-300 hover:text-white')}>
+                    <span className="sr-only">Обране</span>
+                    <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+                    </svg>
+                  </NavLink>
+                )}
+                {/* Профіль: кружечок з першою літерою імені */}
+                <NavLink to="/profile" title="Профіль" className="ml-1 flex items-center gap-2 text-sm text-slate-300 hover:text-white">
+                  <span className="w-8 h-8 rounded-full bg-graphite-2 border border-white/15 flex items-center justify-center font-semibold text-white">
+                    {user.name.trim()[0]?.toUpperCase()}
+                  </span>
+                  <span className="hidden md:inline">{user.name}</span>
+                </NavLink>
                 <button
                   onClick={() => { logout(); navigate('/'); }}
-                  className="ml-1 px-3 py-2 text-sm text-slate-300 hover:text-white"
+                  title="Вийти"
+                  className="ml-1 px-2 sm:px-3 py-2 text-sm text-slate-300 hover:text-white"
                 >
-                  Вийти
+                  <span className="hidden sm:inline">Вийти</span>
+                  {/* На телефоні замість слова — значок дверей зі стрілкою */}
+                  <svg viewBox="0 0 24 24" className="w-5 h-5 sm:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3M10 16l4-4-4-4M14 12H4" />
+                  </svg>
+                  <span className="sr-only sm:hidden">Вийти</span>
                 </button>
               </>
             ) : (

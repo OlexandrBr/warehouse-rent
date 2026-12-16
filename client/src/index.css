@@ -122,3 +122,44 @@ body {
 .btn-door:hover {
   background-size: 100% 100%;
 }
+
+/* Таблиці в адмінці: <div className="panel"><table className="data-table">...</table></div> */
+.panel {
+  @apply bg-white rounded-lg border border-slate-300/70 overflow-x-auto;
+}
+
+.dark .panel {
+  @apply bg-graphite-2 border-white/10;
+}
+
+.data-table {
+  @apply w-full text-sm;
+}
+
+.data-table thead {
+  @apply bg-graphite text-slate-200 text-left;
+}
+
+.data-table th {
+  @apply p-3 font-semibold whitespace-nowrap;
+}
+
+.data-table td {
+  @apply p-3;
+}
+
+.data-table tbody tr {
+  @apply border-t border-slate-200;
+}
+
+.data-table tbody tr:hover {
+  @apply bg-amber-50/60;
+}
+
+.dark .data-table tbody tr {
+  @apply border-white/10;
+}
+
+.dark .data-table tbody tr:hover {
+  @apply bg-white/5;
+}

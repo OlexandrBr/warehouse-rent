@@ -39,8 +39,8 @@ export default function RequestForm({ unit, onClose }) {
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onClick={onClose}>
       <div className="w-full max-w-md" onClick={e => e.stopPropagation()}>
         <Card className="p-6">
-          <h2 className="text-xl font-bold mb-1">Заявка на оренду</h2>
-          <p className="text-slate-500 mb-4">{unit.title} · {unit.area_m2} м² · {unit.price_month} грн/міс</p>
+          <h2 className="font-display text-xl font-bold mb-1">Заявка на оренду</h2>
+          <p className="text-steel mb-4">{unit.title}, {unit.area_m2} м², {Number(unit.price_month).toLocaleString('uk-UA')} грн/міс</p>
 
           {!user ? (
             <>
@@ -49,7 +49,7 @@ export default function RequestForm({ unit, onClose }) {
             </>
           ) : done ? (
             <>
-              <p className="text-green-700 mb-4">Заявку надіслано! Адміністратор розгляне її найближчим часом.</p>
+              <p className="text-green-700 dark:text-green-400 mb-4">Заявку надіслано! Адміністратор розгляне її найближчим часом.</p>
               <Button onClick={onClose}>Добре</Button>
             </>
           ) : (
@@ -59,7 +59,7 @@ export default function RequestForm({ unit, onClose }) {
               <Input label="Коментар (необов'язково)" name="comment" value={form.comment} onChange={change} />
 
               <p className="font-semibold">
-                Разом: {unit.price_month * Number(form.months || 0)} грн
+                Разом: {(unit.price_month * Number(form.months || 0)).toLocaleString('uk-UA')} грн
               </p>
 
               <ErrorText>{error}</ErrorText>
