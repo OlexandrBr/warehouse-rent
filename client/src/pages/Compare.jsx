@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react';
 import { api, unitTypes } from '../api.js';
 import { PageTitle } from '../components/ui.jsx';
 
+// Якщо фото немає — рендер з 3D-моделі за типом (як у картках каталогу)
+const TYPE_IMG = { box: '/img/boxes.jpg', warehouse: '/img/warehouse.jpg', office: '/img/office.jpg' };
+
 export default function Compare() {
   const [units, setUnits] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -52,13 +55,13 @@ export default function Compare() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-graphite-1">
+    <div>
       <div className="max-w-7xl mx-auto px-4 py-8">
 
         <div className="flex justify-between items-center flex-wrap gap-4 mb-8">
           <div>
             <PageTitle>Порівняння приміщень</PageTitle>
-            <p className="text-slate-500 mt-2">
+            <p className="text-steel mt-2">
               Порівняйте характеристики обраних об'єктів
             </p>
           </div>
@@ -77,11 +80,10 @@ export default function Compare() {
           <p>Завантаження...</p>
         ) : units.length === 0 ? (
           <div className="bg-white dark:bg-graphite-2 rounded-2xl p-12 text-center border dark:border-white/10">
-            <div className="text-5xl mb-4">🏢</div>
-            <h2 className="text-xl font-bold mb-2">
+                        <h2 className="text-xl font-bold mb-2">
               Немає приміщень для порівняння
             </h2>
-            <p className="text-slate-500">
+            <p className="text-steel">
               Виберіть приміщення в каталозі.
             </p>
           </div>
@@ -92,23 +94,19 @@ export default function Compare() {
               <table className="w-full min-w-[750px] border-collapse">
 
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-graphite-3">
-                    <th className="p-5 text-left w-48 text-slate-500 font-semibold">
+                  <tr className="bg-slate-50 dark:bg-white/5">
+                    <th className="p-5 text-left w-48 text-steel font-semibold">
                       Характеристики
                     </th>
 
                     {units.map(unit => (
                       <th key={unit.id} className="p-5 text-center border-l dark:border-white/10">
-                        <div className="text-3xl mb-2">
-                          {unit.type === 'warehouse' ? '🏭' :
-                           unit.type === 'office' ? '🏢' : '📦'}
-                        </div>
 
-                        <div className="font-bold text-slate-800 dark:text-white">
+                        <div className="font-bold text-graphite dark:text-white">
                           {unit.title}
                         </div>
 
-                        <div className="text-xs text-slate-500 mt-1">
+                        <div className="text-xs text-steel mt-1">
                           {unitTypes[unit.type] || unit.type}
                         </div>
 
@@ -131,18 +129,7 @@ export default function Compare() {
 
                     {units.map(unit => (
                       <td key={unit.id} className="p-4 border-l dark:border-white/10 text-center">
-                        {unit.photo ? (
-                          <img
-                            src={unit.photo}
-                            alt={unit.title}
-                            className="w-full h-28 object-cover rounded-lg"
-                          />
-                        ) : (
-                          <div className="h-28 rounded-lg bg-slate-100 dark:bg-graphite-3 flex items-center justify-center text-4xl">
-                            {unit.type === 'warehouse' ? '🏭' :
-                             unit.type === 'office' ? '🏢' : '📦'}
-                          </div>
-                        )}
+                        <img src={unit.photo || TYPE_IMG[unit.type]} alt={unit.title} className="w-full h-28 object-cover rounded-lg" />
                       </td>
                     ))}
                   </tr>
@@ -161,7 +148,7 @@ export default function Compare() {
                       {units.map(unit => (
                         <td
                           key={unit.id}
-                          className="p-5 text-center border-l dark:border-white/10 text-slate-800 dark:text-white font-medium"
+                          className="p-5 text-center border-l dark:border-white/10 text-graphite dark:text-white font-medium"
                         >
                           {row.value(unit)}
                         </td>
@@ -173,7 +160,7 @@ export default function Compare() {
               </table>
             </div>
 
-            <div className="p-4 border-t dark:border-white/10 text-sm text-slate-500 text-center">
+            <div className="p-4 border-t dark:border-white/10 text-sm text-steel text-center">
               Вибрано приміщень: {units.length} із 3
             </div>
 

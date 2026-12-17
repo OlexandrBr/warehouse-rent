@@ -123,7 +123,7 @@ export default function Catalog() {
         <Input label="Площа до, м²" name="maxArea" type="number" value={filters.maxArea} onChange={change} />
         <Input label="Ціна до, грн" name="maxPrice" type="number" value={filters.maxPrice} onChange={change} />
 
-        <div className="flex gap-2">
+        <div className="col-span-2 md:col-span-1 flex gap-2">
           <Button type="submit">Знайти</Button>
           <Button type="button" variant="outline" onClick={reset}>Скинути</Button>
         </div>

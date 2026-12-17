@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import db from './db.js';
 
-db.exec('DELETE FROM invoices; DELETE FROM contracts; DELETE FROM requests; DELETE FROM units; DELETE FROM users;');
+db.exec('DELETE FROM favorites; DELETE FROM invoices; DELETE FROM contracts; DELETE FROM requests; DELETE FROM units; DELETE FROM users;');
 db.exec("DELETE FROM sqlite_sequence;");
 
 const addUser = db.prepare('INSERT INTO users (name, email, phone, password_hash, role) VALUES (?, ?, ?, ?, ?)');
