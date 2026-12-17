@@ -60,7 +60,14 @@ CREATE TABLE IF NOT EXISTS invoices (
   is_paid INTEGER NOT NULL DEFAULT 0,
   paid_at TEXT
 );
+CREATE TABLE IF NOT EXISTS favorites (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  unit_id INTEGER NOT NULL REFERENCES units(id),
+  UNIQUE(user_id, unit_id)
+);
 `);
+
 
 // Прив'язка приміщення до 3D-моделі бази (box_01..box_10, section_A1.., warehouse, office).
 // Для старої бази додаємо колонку, якщо її ще немає.

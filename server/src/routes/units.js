@@ -15,18 +15,56 @@ const storage = multer.diskStorage({
 const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 } });
 
 // GET /api/units?type=box&status=free&minArea=5&maxArea=50&maxPrice=3000
+
 router.get('/', (req, res) => {
-  const { type, status, minArea, maxArea, maxPrice } = req.query;
+  const { type, status, minArea, maxArea, maxPrice, q, sort } = req.query;
+
   let sql = 'SELECT * FROM units WHERE 1=1';
   const params = [];
+  if (type) {
+    sql += ' AND type = ?';
+    params.push(type);
+  }
+  if (status) {
+    sql += ' AND status = ?';
+    params.push(status);
+  }
+  if (minArea) {
+    sql += ' AND area_m2 >= ?';
+    params.push(Number(minArea));
+  }
+  if (maxArea) {
+    sql += ' AND area_m2 <= ?';
+    params.push(Number(maxArea));
+  }
+  if (maxPrice) {
+    sql += ' AND price_month <= ?';
+    params.push(Number(maxPrice));
+  }
+  if (q) {
+  const search = q.toLowerCase();
 
-  if (type) { sql += ' AND type = ?'; params.push(type); }
-  if (status) { sql += ' AND status = ?'; params.push(status); }
-  if (minArea) { sql += ' AND area_m2 >= ?'; params.push(Number(minArea)); }
-  if (maxArea) { sql += ' AND area_m2 <= ?'; params.push(Number(maxArea)); }
-  if (maxPrice) { sql += ' AND price_month <= ?'; params.push(Number(maxPrice)); }
+  sql += ' AND id IN (SELECT id FROM units WHERE 1=1)';
+  const allUnits = db.prepare('SELECT id, title FROM units').all();
 
-  sql += ' ORDER BY id DESC';
+  const foundIds = allUnits
+    .filter(unit => unit.title.toLowerCase().includes(search))
+    .map(unit => unit.id);
+
+  if (foundIds.length === 0) {
+    sql += ' AND id = -1';
+  } else {
+    sql += ` AND id IN (${foundIds.map(() => '?').join(',')})`;
+    params.push(...foundIds);
+  }
+}
+  const sortOptions = {
+    price_asc: 'price_month ASC',
+    price_desc: 'price_month DESC',
+    area_asc: 'area_m2 ASC',
+    area_desc: 'area_m2 DESC'
+  };
+  sql += ` ORDER BY ${sortOptions[sort] || 'id DESC'}`;
   res.json(db.prepare(sql).all(...params));
 });
 
