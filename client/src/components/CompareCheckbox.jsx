@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 
 export default function CompareCheckbox({ unitId }) {
@@ -25,10 +26,11 @@ export default function CompareCheckbox({ unitId }) {
 
     localStorage.setItem('compareUnits', JSON.stringify(ids));
     setChecked(e.target.checked);
+    window.dispatchEvent(new Event('compareUnitsChanged'));
   }
 
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <label className="flex items-center gap-2 text-sm cursor-pointer">
       <input type="checkbox" checked={checked} onChange={toggle} />
       Порівняти
     </label>

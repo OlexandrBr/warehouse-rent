@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import UnitCard from '../components/UnitCard.jsx';
 import { Input, Select, Button, PageTitle, ErrorText } from '../components/ui.jsx';
@@ -17,6 +17,7 @@ const emptyFilters = {
 
 export default function Catalog() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const [units, setUnits] = useState([]);
   const [filters, setFilters] = useState(() => ({
@@ -26,6 +27,24 @@ export default function Catalog() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [compareCount, setCompareCount] = useState(() => {
+    return JSON.parse(localStorage.getItem('compareUnits') || '[]').length;
+  });
+
+  useEffect(() => {
+    load();
+
+    function updateCompareCount() {
+      const ids = JSON.parse(localStorage.getItem('compareUnits') || '[]');
+      setCompareCount(ids.length);
+    }
+
+    window.addEventListener('compareUnitsChanged', updateCompareCount);
+
+    return () => {
+      window.removeEventListener('compareUnitsChanged', updateCompareCount);
+    };
+  }, []);
 
   function load(f = filters) {
     setLoading(true);
@@ -40,10 +59,6 @@ export default function Catalog() {
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }
-
-  useEffect(() => {
-    load();
-  }, []);
 
   function change(e) {
     setFilters({ ...filters, [e.target.name]: e.target.value });
@@ -115,6 +130,14 @@ export default function Catalog() {
       </form>
 
       <ErrorText>{error}</ErrorText>
+
+      {compareCount > 0 && (
+        <div className="mb-5 flex justify-end">
+          <Button onClick={() => navigate('/compare')}>
+            Порівняти ({compareCount})
+          </Button>
+        </div>
+      )}
 
       {loading ? (
         <p>Завантаження...</p>
