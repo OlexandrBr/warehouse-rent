@@ -12,6 +12,7 @@ import AdminStats from './pages/AdminStats.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 import Favorites from './pages/Favorites.jsx';
 import Compare from './pages/Compare.jsx';
+import Cabinet from './pages/Cabinet.jsx'
 
 // Пускає на сторінку тільки авторизованих (і за потреби тільки адміна)
 function Private({ children, admin }) {
@@ -43,6 +44,7 @@ export default function App() {
             /units/:id        — US-18 (Ілля)
             /cabinet          — US-11 (Даня), обгорнути в <Private>
             /profile          — US-12 (Ілля), обгорнути в <Private> */}
+        <Route path="/cabinet" element={<Private><Cabinet /></Private>} />
 
         <Route path="*" element={<NotFound />} />
       </Route>
