@@ -16,11 +16,6 @@ router.get('/my', auth, (req, res) => {
   res.json(rows);
 });
 
-
-
-
-
-
 // GET /api/contracts/:id/pass — дані для перепустки з QR
 router.get('/:id/pass', auth, (req, res) => {
   const row = db.prepare(`
@@ -42,10 +37,5 @@ router.get('/:id/pass', auth, (req, res) => {
     code: 'SO-' + row.id + '-' + row.user_id
   });
 });
-
-
-
-
-
 
 export default router;

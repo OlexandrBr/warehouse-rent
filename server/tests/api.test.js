@@ -1,4 +1,4 @@
-import { test, before } from 'node:test';
+import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 
@@ -76,3 +76,5 @@ test('скасувати свою нову заявку → ок', async () => {
   assert.equal(res.status, 200);
   assert.equal(res.body.status, 'cancelled');
 });
+
+after(() => setTimeout(() => process.exit(0), 50));

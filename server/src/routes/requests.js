@@ -112,11 +112,6 @@ router.put('/:id/reject', auth, adminOnly, (req, res) => {
   res.json({ ok: true });
 });
 
-
-
-
-
-
 // PUT /api/requests/:id/cancel — орендар скасовує свою нову заявку
 router.put('/:id/cancel', auth, (req, res) => {
   const request = db.prepare('SELECT * FROM requests WHERE id = ?').get(req.params.id);
@@ -129,10 +124,5 @@ router.put('/:id/cancel', auth, (req, res) => {
   db.prepare("UPDATE requests SET status = 'cancelled' WHERE id = ?").run(request.id);
   res.json(db.prepare('SELECT * FROM requests WHERE id = ?').get(request.id));
 });
-
-
-
-
-
 
 export default router;

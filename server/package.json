@@ -4,10 +4,11 @@
   "type": "module",
   "main": "src/index.js",
   "scripts": {
-    "dev": "node --watch src/index.js",
-    "start": "node src/index.js",
-    "seed": "node src/seed.js",
-    "render": "node src/seed.js && node src/index.js"
+  "dev": "node --watch src/index.js",
+  "start": "node src/index.js",
+  "seed": "node src/seed.js",
+  "render": "node src/seed.js && node src/index.js",
+  "test": "node --test"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -20,9 +21,6 @@
   },
   "engines": {
     "node": ">=20"
-  },
-  "allowScripts": {
-    "better-sqlite3@11.10.0": true
   },
   "devDependencies": {
     "supertest": "^7.3.2"
