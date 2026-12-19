@@ -68,6 +68,18 @@ router.get('/', (req, res) => {
   res.json(db.prepare(sql).all(...params));
 });
 
+// GET /api/units/:id/similar — до 3 вільних приміщень того ж типу, крім поточного.
+// Цей маршрут стоїть ВИЩЕ, ніж GET /:id (інакше Express віддасть його під /:id)
+router.get('/:id/similar', (req, res) => {
+  const unit = db.prepare('SELECT id, type FROM units WHERE id = ?').get(req.params.id);
+  if (!unit) return res.status(404).json({ error: 'Приміщення не знайдено' });
+
+  const similar = db
+    .prepare("SELECT * FROM units WHERE type = ? AND status = 'free' AND id != ? LIMIT 3")
+    .all(unit.type, unit.id);
+  res.json(similar);
+});
+
 // GET /api/units/:id
 router.get('/:id', (req, res) => {
   const unit = db.prepare('SELECT * FROM units WHERE id = ?').get(req.params.id);

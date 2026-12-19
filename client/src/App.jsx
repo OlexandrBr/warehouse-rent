@@ -12,7 +12,9 @@ import AdminStats from './pages/AdminStats.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 import Favorites from './pages/Favorites.jsx';
 import Compare from './pages/Compare.jsx';
-import Cabinet from './pages/Cabinet.jsx'
+import Cabinet from './pages/Cabinet.jsx';
+import UnitPage from './pages/UnitPage.jsx';
+import Profile from './pages/Profile.jsx';
 
 // Пускає на сторінку тільки авторизованих (і за потреби тільки адміна)
 function Private({ children, admin }) {
@@ -29,6 +31,8 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
         <Route path="/catalog" element={<Catalog />} />
+        <Route path="/units/:id" element={<UnitPage />} />
+        <Route path="/profile" element={<Private><Profile /></Private>} />
         <Route path="/favorites" element={<Private><Favorites /></Private>} />
         <Route path="/compare" element={<Compare />} />
         <Route path="/login" element={<Login />} />
@@ -41,9 +45,9 @@ export default function App() {
         <Route path="/admin/stats" element={<Private admin><AdminStats /></Private>} />
 
         {/* Сюди додаємо нові сторінки:
-            /units/:id        — US-18 (Ілля)
+            /units/:id        — US-18 (Ілля) — готово
             /cabinet          — US-11 (Даня), обгорнути в <Private>
-            /profile          — US-12 (Ілля), обгорнути в <Private> */}
+            /profile          — US-12 (Ілля) — готово */}
         <Route path="/cabinet" element={<Private><Cabinet /></Private>} />
 
         <Route path="*" element={<NotFound />} />
