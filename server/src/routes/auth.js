@@ -60,4 +60,25 @@ router.put('/me', auth, (req, res) => {
   res.json(user);
 });
 
+// PUT /api/auth/password — зміна пароля
+router.put('/password', auth, (req, res) => {
+  const { oldPassword, newPassword } = req.body;
+  if (!oldPassword || !newPassword) {
+    return res.status(400).json({ error: 'Введіть старий і новий пароль' });
+  }
+
+  // middleware не віддає хеш, тому беремо його з бази
+  const user = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
+  if (!bcrypt.compareSync(String(oldPassword), user.password_hash)) {
+    return res.status(400).json({ error: 'Старий пароль невірний' });
+  }
+  if (String(newPassword).length < 6) {
+    return res.status(400).json({ error: 'Пароль має бути мінімум 6 символів' });
+  }
+
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?')
+    .run(bcrypt.hashSync(String(newPassword), 10), req.user.id);
+  res.json({ ok: true });
+});
+
 export default router;
